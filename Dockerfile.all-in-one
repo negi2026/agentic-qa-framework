@@ -1,0 +1,150 @@
+# SPDX-FileCopyrightText: 2025 Taras Paruta (partarstu@gmail.com)
+#
+# SPDX-License-Identifier: Apache-2.0
+
+# =============================================================================
+# Stage 1: Build the React UI
+# =============================================================================
+FROM node:20-alpine AS ui-builder
+
+WORKDIR /ui
+COPY orchestrator/ui/package*.json ./
+RUN npm ci
+COPY orchestrator/ui/ ./
+RUN npm run build
+
+# =============================================================================
+# Stage 2: Pull Qdrant binary
+# =============================================================================
+FROM qdrant/qdrant:latest AS qdrant-source
+
+# =============================================================================
+# Stage 3: Pull Jira MCP binary
+# =============================================================================
+FROM ghcr.io/sooperset/mcp-atlassian:0.11.12 AS mcp-source
+
+# =============================================================================
+# Stage 4: Final all-in-one image
+# =============================================================================
+FROM python:3.14-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# ----------------------------------------------------------------------------
+# System dependencies
+# ----------------------------------------------------------------------------
+RUN mkdir -p /usr/share/man/man1 /usr/share/man/man2 && \
+    apt-get update && \
+    apt-get install -y --no-install-recommends \
+        libmagic1 \
+        supervisor \
+        openjdk-17-jre-headless \
+        wget \
+        unzip \
+        ca-certificates && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# ----------------------------------------------------------------------------
+# Allure (for test reporting)
+# ----------------------------------------------------------------------------
+ARG ALLURE_VERSION=2.34.1
+ENV ALLURE_HOME=/opt/allure-${ALLURE_VERSION}
+ENV PATH="${ALLURE_HOME}/bin:${PATH}"
+
+RUN wget -q https://github.com/allure-framework/allure2/releases/download/${ALLURE_VERSION}/allure-${ALLURE_VERSION}.zip \
+        -O /tmp/allure.zip && \
+    unzip /tmp/allure.zip -d /opt && \
+    rm /tmp/allure.zip
+
+# ----------------------------------------------------------------------------
+# Qdrant binary (copied from official image)
+# ----------------------------------------------------------------------------
+COPY --from=qdrant-source /qdrant/qdrant /usr/local/bin/qdrant
+RUN chmod +x /usr/local/bin/qdrant
+
+# ----------------------------------------------------------------------------
+# Jira MCP Server binary (copied from official image)
+# ----------------------------------------------------------------------------
+COPY --from=mcp-source /usr/local/bin/mcp-atlassian /usr/local/bin/mcp-atlassian
+RUN chmod +x /usr/local/bin/mcp-atlassian
+
+# ----------------------------------------------------------------------------
+# Python dependencies — main project
+# ----------------------------------------------------------------------------
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# ----------------------------------------------------------------------------
+# Python dependencies — embedding service (separate requirements)
+# ----------------------------------------------------------------------------
+COPY services/embedding_service/requirements.txt /tmp/embedding_requirements.txt
+RUN pip install --no-cache-dir -r /tmp/embedding_requirements.txt
+
+# ----------------------------------------------------------------------------
+# Python dependencies — prompt guard service (separate requirements)
+# ----------------------------------------------------------------------------
+COPY services/prompt_guard_service/requirements.txt /tmp/prompt_guard_requirements.txt
+RUN pip install --no-cache-dir -r /tmp/prompt_guard_requirements.txt
+
+# ----------------------------------------------------------------------------
+# Download ML models at build time (avoids cold-start delays)
+# ----------------------------------------------------------------------------
+COPY scripts/download_embedding_model.py /tmp/download_embedding_model.py
+COPY scripts/download_prompt_guard_model.py /tmp/download_prompt_guard_model.py
+RUN mkdir -p /app/local_models && \
+    python /tmp/download_embedding_model.py && \
+    python /tmp/download_prompt_guard_model.py
+
+# ----------------------------------------------------------------------------
+# Application code
+# ----------------------------------------------------------------------------
+COPY orchestrator/  /app/orchestrator/
+COPY agents/        /app/agents/
+COPY common/        /app/common/
+COPY services/      /app/services/
+COPY config.py      /app/config.py
+COPY execute_test_case.py /app/execute_test_case.py
+
+# Copy built React UI
+COPY --from=ui-builder /ui/dist /app/orchestrator/static
+
+# ----------------------------------------------------------------------------
+# Qdrant storage directory
+# ----------------------------------------------------------------------------
+RUN mkdir -p /qdrant/storage
+
+# ----------------------------------------------------------------------------
+# Allure report directory
+# ----------------------------------------------------------------------------
+RUN mkdir -p /app/allure-report
+
+# ----------------------------------------------------------------------------
+# Supervisord configuration
+# ----------------------------------------------------------------------------
+COPY docker/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
+
+# ----------------------------------------------------------------------------
+# Entrypoint script
+# ----------------------------------------------------------------------------
+COPY docker/entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+# ----------------------------------------------------------------------------
+# Expose all service ports
+# Port  8000 — Orchestrator
+# Port  8001 — Requirements Review Agent
+# Port  8002 — Test Case Generation Agent
+# Port  8003 — Test Case Classification Agent
+# Port  8004 — Test Case Review Agent
+# Port  8006 — Jira RAG Update Agent
+# Port  8007 — Incident Creation Agent
+# Port  9000 — Jira MCP Server
+# Port  5000 — Embedding Service
+# Port  5001 — Prompt Guard Service
+# Port  6333 — Qdrant HTTP
+# Port  6334 — Qdrant gRPC
+# ----------------------------------------------------------------------------
+EXPOSE 8000 8001 8002 8003 8004 8006 8007 9000 5000 5001 6333 6334
+
+ENTRYPOINT ["/entrypoint.sh"]

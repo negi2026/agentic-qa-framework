@@ -14,7 +14,7 @@ from agents.test_case_generation.prompt import (
     TestCaseGenerationSystemPrompt,
 )
 from common import utils
-from common.agent_base import MCP_SERVER_ATTACHMENTS_FOLDER_PATH, AgentBase
+from common.agent_base import MCP_SERVER_ATTACHMENTS_FOLDER_PATH, AgentBase, MAX_RETRIES
 from common.custom_llm_wrapper import CustomLlmWrapper
 from common.models import (
     AcceptanceCriteriaList,
@@ -46,6 +46,8 @@ class TestCaseGenerationAgent(AgentBase):
             system_prompt=self.ac_extraction_prompt.get_prompt(),
             toolsets=[jira_mcp_server],
             name="ac_extractor",
+            retries=MAX_RETRIES,
+            output_retries=MAX_RETRIES,
         )
 
         self.steps_generator_agent = Agent(
@@ -53,6 +55,8 @@ class TestCaseGenerationAgent(AgentBase):
             output_type=TestStepsSequenceList,
             system_prompt=self.steps_generation_prompt.get_prompt(),
             name="steps_generator",
+            retries=MAX_RETRIES,
+            output_retries=MAX_RETRIES,
         )
 
         self.test_case_creator_agent = Agent(
@@ -60,6 +64,8 @@ class TestCaseGenerationAgent(AgentBase):
             output_type=GeneratedTestCases,
             system_prompt=self.test_case_creation_prompt.get_prompt(),
             name="test_case_creator",
+            retries=MAX_RETRIES,
+            output_retries=MAX_RETRIES,
         )
 
         # Initialize base agent (as orchestrator placeholder)

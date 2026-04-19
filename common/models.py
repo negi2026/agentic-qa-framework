@@ -138,15 +138,15 @@ class TestStepsSequenceList(JsonSerializableModel):
 
 class TestCase(JsonSerializableModel):
     __test__ = False
-    key: str | None = Field(description="The ID or key of the generated test case")
+    key: str | None = Field(default=None, description="The ID or key of the generated test case")
     labels: list[str] = Field(description="The list of the labels which were assigned to this test case, should "
                                           "be empty for a newly created test case")
     name: str = Field(description="The name of this test case")
     summary: str
     comment: str = Field(description="Any important comments or warnings from your side")
-    preconditions: str | None = Field(description="Any preconditions relevant for this test case")
+    preconditions: str | None = Field(default=None, description="Any preconditions relevant for this test case")
     steps: list[TestStep] = Field(description="Test steps of this test case")
-    parent_issue_key: str | None = Field(
+    parent_issue_key: str | None = Field(default=None,
         description="The Jira issue key to which this test case is related and will be linked to")
 
 

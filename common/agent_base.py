@@ -93,15 +93,27 @@ class AgentBase(ABC):
         pass
 
     def get_default_model_settings(self, model_name: str) -> ModelSettings:
+        sampling_kwargs = {}
+        if config.TOP_P is not None:
+            sampling_kwargs["top_p"] = config.TOP_P
+        if config.TEMPERATURE is not None:
+            sampling_kwargs["temperature"] = config.TEMPERATURE
+
         if model_name.startswith("google"):
             return GeminiModelSettings(
-                top_p=config.TOP_P,
-                temperature=config.TEMPERATURE,
+                **sampling_kwargs,
                 gemini_thinking_config={'include_thoughts': True, 'thinking_budget': self.get_thinking_budget()})
+        elif model_name.startswith("anthropic"):
+            # Anthropic models can reject requests when both temperature and top_p are sent.
+            if config.TEMPERATURE is not None:
+                return ModelSettings(temperature=config.TEMPERATURE)
+            if config.TOP_P is not None:
+                return ModelSettings(top_p=config.TOP_P)
+            return ModelSettings()
         elif model_name.startswith("groq"):
-            return GroqModelSettings(top_p=config.TOP_P, temperature=config.TEMPERATURE)
+            return GroqModelSettings(**sampling_kwargs)
         else:
-            return ModelSettings(top_p=config.TOP_P, temperature=config.TEMPERATURE)
+            return ModelSettings(**sampling_kwargs)
 
     def _create_agent(self) -> Agent:
         logger.info(f"""Creating agent '{self.agent_name}' with the following configuration:

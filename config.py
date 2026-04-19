@@ -72,7 +72,7 @@ ALLURE_REPORT_DIR = "allure-report"
 OPEN_TELEMETRY_URL = os.environ.get('OTEL_EXPORTER_OTLP_ENDPOINT')
 
 # Common model config
-TOP_P = 1.0
+TOP_P = None
 TEMPERATURE = 0.0
 
 # Prompt injection detection config
@@ -92,7 +92,7 @@ class OrchestratorConfig:
     TASK_EXECUTION_TIMEOUT = 500.0
     AGENT_DISCOVERY_TIMEOUT_SECONDS = 120
     INCOMING_REQUEST_WAIT_TIMEOUT = AGENT_DISCOVERY_TIMEOUT_SECONDS + 5
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     API_KEY = os.environ.get("ORCHESTRATOR_API_KEY")
     AGENT_DISCOVERY_PORTS = os.environ.get("AGENT_DISCOVERY_PORTS", "8001-8007")
     REMOTE_EXECUTION_AGENT_HOSTS = os.environ.get("REMOTE_EXECUTION_AGENT_HOSTS", AGENT_BASE_URL)
@@ -115,7 +115,7 @@ class RequirementsReviewAgentConfig:
     PORT = int(os.environ.get("PORT", "8001"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
 
 
@@ -126,7 +126,7 @@ class TestCaseClassificationAgentConfig:
     PORT = int(os.environ.get("PORT", "8003"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
 
 
@@ -137,7 +137,7 @@ class TestCaseGenerationAgentConfig:
     PORT = int(os.environ.get("PORT", "8002"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
 
 
@@ -149,7 +149,7 @@ class TestCaseReviewAgentConfig:
     PORT = int(os.environ.get("PORT", "8004"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
 
 
@@ -160,7 +160,7 @@ class IncidentCreationAgentConfig:
     PORT = int(os.environ.get("PORT", "8007"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
     MIN_SIMILARITY_SCORE = float(os.environ.get("INCIDENT_AGENT_MIN_SIMILARITY_SCORE", "0.7"))
     ISSUE_PRIORITY_FIELD_ID = os.environ.get("ISSUE_PRIORITY_FIELD_ID", "priority")
@@ -184,7 +184,7 @@ class JiraRagUpdateAgentConfig:
     PORT = int(os.environ.get("PORT", "8006"))
     EXTERNAL_PORT = int(os.environ.get("EXTERNAL_PORT", PORT))
     PROTOCOL = "http"
-    MODEL_NAME = "google-gla:gemini-3-flash-preview"
+    MODEL_NAME = "anthropic:claude-sonnet-4-6"
     MAX_REQUESTS_PER_TASK = 30
 
 

@@ -71,7 +71,22 @@ from orchestrator.models import (
 
 MAX_RETRIES = 3
 
-MODEL_SETTINGS = ModelSettings(top_p=config.TOP_P, temperature=config.TEMPERATURE)
+_sampling_kwargs = {}
+if config.TOP_P is not None:
+    _sampling_kwargs["top_p"] = config.TOP_P
+if config.TEMPERATURE is not None:
+    _sampling_kwargs["temperature"] = config.TEMPERATURE
+
+if config.OrchestratorConfig.MODEL_NAME.startswith("anthropic"):
+    # Anthropic models can reject requests when both temperature and top_p are sent.
+    if config.TEMPERATURE is not None:
+        MODEL_SETTINGS = ModelSettings(temperature=config.TEMPERATURE)
+    elif config.TOP_P is not None:
+        MODEL_SETTINGS = ModelSettings(top_p=config.TOP_P)
+    else:
+        MODEL_SETTINGS = ModelSettings()
+else:
+    MODEL_SETTINGS = ModelSettings(**_sampling_kwargs)
 
 logger = utils.get_logger("orchestrator")
 

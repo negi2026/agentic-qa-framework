@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Story Ready Sequence Diagram</title>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'default',
+      securityLevel: 'loose'
+    });
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Helvetica, Arial, sans-serif;
+      background: linear-gradient(180deg, #f7f7f5 0%, #ece9e1 100%);
+      color: #1f2937;
+    }
+
+    .frame {
+      max-width: 1600px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(31, 41, 55, 0.08);
+      border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.12);
+      overflow: auto;
+    }
+
+    .header {
+      padding: 20px 24px 8px;
+      border-bottom: 1px solid rgba(31, 41, 55, 0.08);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    p {
+      margin: 8px 0 0;
+      color: #4b5563;
+      font-size: 14px;
+    }
+
+    .diagram {
+      padding: 24px;
+      min-width: 1200px;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div class="header">
+      <h1>Story Ready For Test Case Generation</h1>
+      <p>Detailed sequence across the orchestrator, agent registry, A2A agents, Jira MCP, and test management system.</p>
+    </div>
+    <div class="diagram">
+      <pre class="mermaid">
+sequenceDiagram
+    autonumber
+    participant Jira as Jira Webhook
+    participant Orch as Orchestrator
+    participant Registry as Agent Registry
+    participant Selector as Discovery Agent
+    participant Gen as Test Case Generation Agent
+    participant MCP as Jira MCP Server
+    participant TMS as Test Management System
+    participant Class as Test Case Classification Agent
+    participant Review as Test Case Review Agent
+
+    Jira->>Orch: POST /story-ready-for-test-case-generation(issue_key)
+    Orch->>Orch: Extract user_story_id from request
+
+    rect rgb(245,245,245)
+    Note over Orch,Registry: Stage 1: Reserve generation agent
+    Orch->>Registry: get_available_agents()
+    Registry-->>Orch: available agent IDs
+    Orch->>Selector: choose best agent for Generate test cases
+    Selector-->>Orch: selected agent ID
+    Orch->>Registry: mark selected agent BUSY
+    Orch->>Registry: set_current_task(internal_task_id)
+    Orch->>Orch: add TaskRecord(status=RUNNING)
+    end
+
+    rect rgb(235,245,255)
+    Note over Orch,Gen: Stage 2: A2A execution for generation
+    Orch->>Gen: send_message(Jira user story with key ...)
+    Gen->>Gen: AgentBase.run()
+    Gen->>Gen: capture logs + parse received message
+    Gen->>MCP: Fetch Jira story details and attachments
+    MCP-->>Gen: Story content + attachment paths
+    Gen->>Gen: AC extractor sub-agent
+    Gen->>Gen: Steps generator sub-agent
+    Gen->>Gen: Test case creator sub-agent
+    Gen->>TMS: create_test_cases(...)
+    TMS-->>Gen: created test case IDs
+    Gen-->>Orch: Task completed + artifacts + logs
+    Orch->>Orch: parse GeneratedTestCases from artifact
+    Orch->>Registry: mark generation agent AVAILABLE
+    Orch->>Registry: clear current task
+    Orch->>Orch: update TaskRecord(status=COMPLETED)
+    end
+
+    rect rgb(245,255,245)
+    Note over Orch,Class: Stage 3: Classification
+    Orch->>Registry: get_available_agents()
+    Registry-->>Orch: available agent IDs
+    Orch->>Selector: choose best agent for Classify test cases
+    Selector-->>Orch: selected classification agent
+    Orch->>Registry: mark classification agent BUSY
+    Orch->>Class: send_message(Test cases: [...])
+    Class->>TMS: add_labels_to_test_case(test_case_key, labels)
+    TMS-->>Class: labels persisted
+    Class-->>Orch: Task completed + artifacts + logs
+    Orch->>Registry: mark classification agent AVAILABLE
+    Orch->>Orch: update task history
+    end
+
+    rect rgb(255,245,245)
+    Note over Orch,Review: Stage 4: Review
+    Orch->>Registry: get_available_agents()
+    Registry-->>Orch: available agent IDs
+    Orch->>Selector: choose best agent for Review test cases
+    Selector-->>Orch: selected review agent
+    Orch->>Registry: mark review agent BUSY
+    Orch->>Review: send_message(Test cases + User Story ID)
+    Review->>MCP: Fetch Jira story details and attachments
+    MCP-->>Review: Story content + attachments
+    Review->>Review: review sub-agent with multimodal input
+    Review->>TMS: add review comments
+    Review->>TMS: set status to Review Complete
+    TMS-->>Review: updates persisted
+    Review-->>Orch: Task completed + artifacts + logs
+    Orch->>Registry: mark review agent AVAILABLE
+    Orch->>Orch: update task history
+    end
+
+    Orch-->>Jira: 200 OK workflow completed
+
+    alt No suitable agent available
+        Orch->>Registry: wait and retry with backoff
+        Registry-->>Orch: agent becomes available later
+    else Task timeout or agent unreachable
+        Orch->>Registry: mark agent BROKEN
+        Orch->>Orch: enqueue recovery/cancellation
+    end
+      </pre>
+    </div>
+  </div>
+</body>
+</html>

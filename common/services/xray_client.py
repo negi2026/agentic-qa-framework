@@ -122,7 +122,8 @@ class XrayClient(TestManagementClientBase):
 
     def fetch_ready_for_execution_test_cases_by_labels(self, project_key: str, target_labels: list[str],
                                                        max_results=100) -> dict[str, list[TestCase]]:
-        jql = f"project = {project_key} AND labels in ({', '.join(f'"{label}"' for label in target_labels)})"
+        quoted_labels = ', '.join('"' + label + '"' for label in target_labels)
+        jql = f"project = {project_key} AND labels in ({quoted_labels})"
         test_cases = self._fetch_test_cases_by_jql(jql)
         test_cases_by_label = defaultdict(list)
         for tc in test_cases:
